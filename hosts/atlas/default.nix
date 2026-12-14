@@ -153,7 +153,8 @@
   ];
 
   virtualisation.oci-containers.containers.trek = {
-    image = "mauriceboe/trek:5.1.0";
+    # mauriceboe/trek:5.3.0
+    image = "mauriceboe/trek@sha256:f65ad939cf6edc8528b5648bd065e554b252fc23a0664494fb891ecddceccf7d";
     # loopback-only publish: podman can insert iptables rules that bypass
     # the NixOS firewall, see modules/nixos/reverse-proxy.nix header.
     ports = [ "127.0.0.1:3000:3000" ];

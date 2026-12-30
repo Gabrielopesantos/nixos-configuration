@@ -3,11 +3,7 @@
 
   inputs = {
     # Stable channel - the default for all hosts.
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-25.11";
-
-    # Unstable, exposed as 'pkgs.unstablePkgs' via overlays/default.nix
-    # for the occasional bleeding-edge package.
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
 
     # Per-device tuning modules (CPU/SSD/GPU profiles).
     hardware.url = "github:NixOS/nixos-hardware";
@@ -35,18 +31,10 @@
   };
 
   outputs =
-    {
-      self,
-      nixpkgs,
-      ...
-    }@inputs:
+    { nixpkgs, ... }@inputs:
     let
-      # Passed into modules alongside `inputs` so they can reach this flake's
-      # own overlays/packages/modules without a `self` round-trip.
-      outputs = self;
-
-      # Systems we build packages/formatter for. Includes aarch64 for future
-      # ARM cloud hosts.
+      # Systems we build the formatter and dev shell for. Includes aarch64 for
+      # future ARM cloud hosts.
       systems = [
         "aarch64-linux"
         "x86_64-linux"
@@ -54,14 +42,10 @@
       forAllSystems = nixpkgs.lib.genAttrs systems;
     in
     {
-      # Custom packages, accessible through 'nix build', 'nix shell', etc.
-      packages = forAllSystems (system: import ./pkgs nixpkgs.legacyPackages.${system});
-
       # `nix fmt` - matches the nixfmt RFC style used to edit this repo.
-      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-rfc-style);
+      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt);
 
-      # `nix develop` (auto-entered via .envrc/direnv). Tools for hacking on
-      # this repo: formatting + secrets management.
+      # `nix develop`: formatting and secrets tools for this repo.
       devShells = forAllSystems (
         system:
         let
@@ -70,7 +54,7 @@
         {
           default = pkgs.mkShell {
             packages = with pkgs; [
-              nixfmt-rfc-style # `nix fmt`
+              nixfmt # `nix fmt`
               sops # edit secrets/*.yaml
               gnupg # YubiKey GPG backing for sops (personal recipient)
               age # age key management
@@ -81,9 +65,6 @@
         }
       );
 
-      # Custom packages/modifications exported as overlays.
-      overlays = import ./overlays { inherit inputs; };
-
       # Reusable NixOS modules (stuff you might upstream).
       nixosModules = import ./modules/nixos;
 
@@ -91,23 +72,13 @@
       #   sudo nixos-rebuild switch --flake .#casper
       nixosConfigurations = {
         casper = nixpkgs.lib.nixosSystem {
-          specialArgs = { inherit inputs outputs; };
-          modules = [
-            ./hosts/casper
-          ];
+          specialArgs = { inherit inputs; };
+          modules = [ ./hosts/casper ];
         };
 
-        # Future hosts go here, e.g.:
-        # cloud-dev = nixpkgs.lib.nixosSystem {
-        #   specialArgs = { inherit inputs outputs; };
-        #   modules = [ ./hosts/cloud-dev ];
-        # };
-
         atlas = nixpkgs.lib.nixosSystem {
-          specialArgs = { inherit inputs outputs; };
-          modules = [
-            ./hosts/atlas
-          ];
+          specialArgs = { inherit inputs; };
+          modules = [ ./hosts/atlas ];
         };
       };
     };

@@ -1,8 +1,6 @@
 # sops-nix recipients + creation rules. Anyone listed here can decrypt the
 # matching files.
-#
-# gabriel = YubiKey GPG key (PGP fingerprint):  gpg --card-status  /  gpg -K
-# hosts   = host SSH key as age:  nix run nixpkgs#ssh-to-age -- < /etc/ssh/ssh_host_ed25519_key.pub
+# How to add a host: docs/setup.md, "Secrets for a new host".
 creation_rules:
   - path_regex: secrets/secrets\.yaml$
     key_groups:

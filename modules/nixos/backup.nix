@@ -8,7 +8,7 @@
 #
 # Usage on a host:
 #
-#   imports = [ outputs.nixosModules.backup ];
+#   imports = [ inputs.self.nixosModules.backup ];
 #
 #   services.backup = {
 #     enable = true;

@@ -1,14 +1,12 @@
 # Setup and usage
 
-## First install on casper (fresh ISO)
-
-To switch it to NixOS:
+## Install/reinstall casper (fresh ISO)
 
 1. Write the NixOS ISO to USB, boot it.
-2. **Confirm the disk** and update `device` in `hosts/casper/disko.nix`
-   (prefer a stable `/dev/disk/by-id/...` path):
+2. **Confirm the disk.** casper has two NVMe drives and only one is for NixOS.
+   Check that `device` in `hosts/casper/disko.nix` points at it:
    ```sh
-   lsblk; ls -l /dev/disk/by-id
+   lsblk -o NAME,SIZE,MODEL,FSTYPE; ls -l /dev/disk/by-id
    ```
 3. Partition + format + mount via disko (DESTRUCTIVE - wipes the disk):
    ```sh
@@ -63,44 +61,25 @@ nix develop -c sops secrets/secrets.yaml
 Decrypts into `$EDITOR` (YubiKey PIN prompt), re-encrypts on save. Key names
 are visible in the committed file; only values are encrypted.
 
-Secrets currently in the store:
-
-- `tailscale-auth-key` - reusable tailnet auth key; makes enrollment of new
-  machines unattended (`profiles/tailscale.nix` picks it up automatically).
-  Auth keys expire (max 90 days): already-enrolled hosts are unaffected, but
-  enrolling a *new* machine after expiry needs a fresh key pasted here.
-- `gabriel-password` - yescrypt hash (`mkpasswd -m yescrypt`) consumed by
-  `hashedPasswordFile` in `profiles/common.nix`. `users.mutableUsers = false`,
-  so this hash is authoritative on every activation and `passwd` on a host has
-  no lasting effect.
-
 ### Tailscale key expiry
 
 Two different expiries to keep straight:
 
-- **Auth key** (in sops): only gates *new* enrollments; rotate via the admin
-  console + `sops` when needed.
+- **Auth key** (`tailscale-auth-key` in sops): only gates *new* enrollments.
+  It expires after 90 days at most; put a fresh one in sops before enrolling a
+  machine after that.
 - **Node keys**: each enrolled machine's key expires after ~180 days by
   default, which would drop it off the tailnet. Disable per machine in the
   admin console (Machines -> ... -> Disable key expiry) - do this for every
   long-lived host. Not settable from Nix.
-
-## Day-to-day
-
-```sh
-sudo nixos-rebuild switch --flake .#casper   # apply changes
-nix flake update                             # bump all inputs
-nix flake check                              # evaluate everything
-nix fmt                                      # format (nixfmt-rfc-style)
-```
 
 ## Adding a machine
 
 ### Laptop
 
 1. Create `hosts/<name>/` with `default.nix`, `disko.nix`, and a placeholder
-   `hardware-configuration.nix`, following `hosts/casper/`. Set
-   `hostCategory = "desktop"` and register the host in `nixosConfigurations`.
+   `hardware-configuration.nix`, following `hosts/casper/`. Register the host in
+   `nixosConfigurations`.
 2. Import `profiles/common.nix` + `profiles/secrets.nix`. For the desktop,
    either import `profiles/desktop.nix` (Plasma) or compose the granular
    profiles directly if you want a different environment:
@@ -113,8 +92,8 @@ nix fmt                                      # format (nixfmt-rfc-style)
 ### Hetzner VPS
 
 1. Create `hosts/<name>/` importing `profiles/common.nix`,
-   `profiles/secrets.nix`, and `profiles/server.nix`. Set
-   `hostCategory = "server"`. No graphical/audio profiles.
+   `profiles/secrets.nix`, and `profiles/server.nix`. No graphical/audio
+   profiles.
 2. Tailscale is already on by default (via `profiles/tailscale.nix`). With a
    `tailscale-auth-key` secret in sops, enrollment is unattended; otherwise
    run `sudo tailscale up` once. Then `ssh gabriel@<name>` works from any
@@ -126,7 +105,7 @@ nix fmt                                      # format (nixfmt-rfc-style)
 4. Serve content with the reverse-proxy module (nginx + ACME):
 
    ```nix
-   imports = [ outputs.nixosModules.reverse-proxy ];
+   imports = [ inputs.self.nixosModules.reverse-proxy ];
 
    services.reverseProxy = {
      enable = true;
@@ -161,11 +140,3 @@ a new machine just becomes a recipient:
 If a host ever needs secrets the others must not read, split a
 `secrets/<name>.yaml` with its own `creation_rules` entry and point that host's
 `sops.defaultSopsFile` at it - not needed while everything is shared.
-
-## TODO before/after install
-
-- [ ] Confirm the disk `device` in `hosts/casper/disko.nix` (use `by-id`).
-- [ ] Replace `hosts/casper/hardware-configuration.nix` with the generated one.
-- [x] Bootstrap sops (above); `gabriel`'s password now comes from the
-      `gabriel-password` secret.
-- [ ] Confirm timezone (`Europe/Lisbon`) and keyboard layout (`us`).

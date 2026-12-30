@@ -9,7 +9,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 {
@@ -29,7 +28,4 @@
   networking.firewall.trustedInterfaces = lib.mkIf config.services.tailscale.enable [
     config.services.tailscale.interfaceName
   ];
-
-  # CLI on machines that actually run tailscaled.
-  environment.systemPackages = lib.optional config.services.tailscale.enable pkgs.tailscale;
 }

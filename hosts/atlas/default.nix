@@ -5,6 +5,12 @@
   pkgs,
   ...
 }:
+let
+  # zola refuses to start without a CA bundle, even though the build is offline.
+  website = inputs.website.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
+    SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+  };
+in
 {
   imports = [
     ./hardware-configuration.nix
@@ -22,7 +28,6 @@
   ];
 
   networking.hostName = "atlas";
-  hostCategory = "server";
 
   # SSH is tailnet-only: tailscale0 is a trusted interface (profiles/
   # tailscale.nix), so sshd stays reachable from the tailnet while port 22
@@ -187,7 +192,7 @@
     forceSSL = true;
     enableACME = true;
     serverAliases = [ "www.gabrielopesantos.com" ];
-    root = "${inputs.website.packages.${pkgs.stdenv.hostPlatform.system}.default}/share/website";
+    root = "${website}/share/website";
     locations."/" = {
       index = "index.html";
     };

@@ -10,7 +10,7 @@
 #
 # Usage on a host:
 #
-#   imports = [ outputs.nixosModules.reverse-proxy ];
+#   imports = [ inputs.self.nixosModules.reverse-proxy ];
 #
 #   services.reverseProxy = {
 #     enable = true;
@@ -219,7 +219,7 @@ in
       443
     ];
 
-    warnings = lib.optionals cfg.enable (
+    warnings =
       let
         exposed = lib.filter (
           name: lib.elem cfg.apps.${name}.port config.networking.firewall.allowedTCPPorts
@@ -228,7 +228,6 @@ in
       lib.map (
         name:
         "reverseProxy apps.${name} port ${toString cfg.apps.${name}.port} is also opened in the firewall; the app should be reachable only via the reverse proxy"
-      ) exposed
-    );
+      ) exposed;
   };
 }

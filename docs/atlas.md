@@ -45,7 +45,7 @@ nix build .#nixosConfigurations.atlas.config.system.build.toplevel
 
 # Deploy (MagicDNS name: atlas)
 nixos-rebuild switch --flake .#atlas --target-host gabriel@atlas \
-  --use-remote-sudo --ask-sudo-password
+  --elevate=sudo --ask-elevate-password
 ```
 
 ## Useful checks
@@ -64,7 +64,7 @@ All apps behind one nginx (`reverse-proxy` module). Two classes:
   -> public IP, DNS-only (grey cloud); nginx gets its cert via ACME HTTP-01.
 - **Private** (default): `<subdomain>.atlas.gabrielopesantos.com`, covered by
   wildcard A record `*.atlas.gabrielopesantos.com` -> tailnet IP
-  (`<atlas tailnet IP>`). Name resolves publicly, routes only inside the tailnet;
+  (`100.83.163.93`). Name resolves publicly, routes only inside the tailnet;
   vhost binds the tailnet IP exclusively. One wildcard cert via DNS-01 with a
   Cloudflare API token, so private names never hit CT logs.
 
@@ -112,7 +112,7 @@ Add via `nix develop -c sops secrets/secrets.yaml` (YubiKey inserted):
 External, outside the repo:
 
 1. Cloudflare DNS: wildcard A record `*.atlas.gabrielopesantos.com` ->
-   `<atlas tailnet IP>` (grey cloud).
+   the tailnet IP (grey cloud).
 2. After first deploy, verify SSH still works over the tailnet from a new
    terminal before closing the deploying session.
 

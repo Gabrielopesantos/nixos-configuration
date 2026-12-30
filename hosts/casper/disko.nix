@@ -1,20 +1,18 @@
 # Declarative disk layout for casper.
 #
-# Applied at install time, NOT on every rebuild:
-#   sudo nix run github:nix-community/disko/latest -- \
-#     --mode destroy,format,mount --flake .#casper /mnt
+# Applied at install time, NOT on every rebuild - see docs/setup.md.
 #
 # disko generates the `fileSystems.*` entries, so they must NOT also be set in
 # hardware-configuration.nix.
 #
 # Single NVMe, GPT: 1G EFI System Partition + ext4 root. No swap partition
-# (use zram or a swapfile if needed).
+# (see profiles/swap.nix).
 {
   disko.devices.disk.main = {
     type = "disk";
-    # TODO: confirm on the machine. Prefer a stable /dev/disk/by-id/... path
-    # (run `ls -l /dev/disk/by-id` in the installer) over /dev/nvme0n1.
-    device = "/dev/nvme1n1";
+    # by-id: /dev/nvmeXn1 numbering is not stable, and casper has a second NVMe
+    # that this layout must never touch.
+    device = "/dev/disk/by-id/nvme-WD_BLACK_SN850X_1000GB_2448BW4A2006";
     content = {
       type = "gpt";
       partitions = {

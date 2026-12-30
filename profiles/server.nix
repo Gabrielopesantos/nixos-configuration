@@ -20,18 +20,8 @@
   services.qemuGuest.enable = lib.mkDefault true;
 
   # Bound the journal (also holds container logs via the journald log driver).
-  services.journald.extraConfig = lib.mkDefault ''
-    SystemMaxUse=500M
-    MaxRetentionSec=14day
-  '';
-
-  services.fail2ban = {
-    enable = lib.mkDefault true;
-    maxretry = lib.mkDefault 5;
-    bantime = lib.mkDefault "1h";
-    bantime-increment = {
-      enable = lib.mkDefault true;
-    };
-    ignoreIP = lib.mkDefault [ "100.64.0.0/10" ];
+  services.journald.settings.Journal = {
+    SystemMaxUse = lib.mkDefault "500M";
+    MaxRetentionSec = lib.mkDefault "14day";
   };
 }

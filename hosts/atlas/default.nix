@@ -108,7 +108,7 @@ in
             "Vikunja" = {
               href = "https://${vikunjaUiHost}";
               description = "Tasks";
-              icon = "mdi-checkbox-marked-outline";
+              icon = "vikunja.png";
               siteMonitor = "http://127.0.0.1:3456";
             };
           }

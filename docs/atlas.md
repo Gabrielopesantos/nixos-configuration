@@ -109,12 +109,35 @@ Add via `nix develop -c sops secrets/secrets.yaml` (YubiKey inserted):
 4. `restic-repository` - restic repository URL for that backend.
 5. `healthchecks-url` - ping URL from a healthchecks.io check, period 1 day.
 
+Vikunja needs no new sops key. Its JWT secret is generated on first start
+into `/var/lib/vikunja-secrets/service-secret.env` and included in backups.
+The MCP client token is created in the Vikunja UI (Settings -> MCP) and
+stays in the client, not on the server.
+
 External, outside the repo:
 
 1. Cloudflare DNS: wildcard A record `*.atlas.gabrielopesantos.com` ->
    the tailnet IP (grey cloud).
 2. After first deploy, verify SSH still works over the tailnet from a new
    terminal before closing the deploying session.
+3. A record `vikunja.gabrielopesantos.com` -> the public IP, DNS-only
+   (grey cloud). That vhost serves only `/api/v2/mcp`.
+
+## Vikunja
+
+UI and API: `https://vikunja.atlas.gabrielopesantos.com` (tailnet only).
+SQLite under `/var/lib/vikunja`. Bound to `127.0.0.1:3456`.
+
+MCP is Vikunja's built-in Streamable HTTP endpoint at
+`https://vikunja.gabrielopesantos.com/api/v2/mcp`.
+The public vhost proxies only that path; `/` returns 404.
+
+Clients send `Authorization: Bearer <token>` with a token created in
+Settings -> MCP. Unauthenticated requests are rejected by Vikunja.
+
+Registration is disabled. Create the first account before applying that
+setting, or turn `enableregistration` back on for one rebuild, create the
+account, then disable it again.
 
 ## Reverse proxy security note
 

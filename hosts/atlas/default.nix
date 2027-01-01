@@ -2,6 +2,7 @@
 {
   config,
   inputs,
+  lib,
   pkgs,
   ...
 }:
@@ -9,6 +10,18 @@ let
   # zola refuses to start without a CA bundle, even though the build is offline.
   website = inputs.website.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
     SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+  };
+
+  # UI/API: tailnet only. MCP: public HTTPS, Vikunja bearer token required.
+  vikunjaUiHost = "vikunja.atlas.gabrielopesantos.com";
+  vikunjaMcpHost = "vikunja.gabrielopesantos.com";
+  # Streamable HTTP MCP: SSE responses, so buffering stays off.
+  vikunjaMcpLocation = {
+    proxyPass = "http://127.0.0.1:3456";
+    extraConfig = ''
+      proxy_buffering off;
+      proxy_read_timeout 1h;
+    '';
   };
 in
 {
@@ -93,6 +106,14 @@ in
               siteMonitor = "http://127.0.0.1:3000";
             };
           }
+          {
+            "Vikunja" = {
+              href = "https://${vikunjaUiHost}";
+              description = "Tasks";
+              icon = "vikunja.png";
+              siteMonitor = "http://127.0.0.1:3456";
+            };
+          }
         ];
       }
       {
@@ -127,6 +148,12 @@ in
       websockets = true;
       public = true;
     };
+    # Tailnet-only UI/API: https://vikunja.atlas.gabrielopesantos.com
+    apps.vikunja = {
+      subdomain = "vikunja";
+      port = 3456;
+      websockets = true;
+    };
   };
 
   # TREK's README calls for a higher upload limit (backup/import uploads);
@@ -145,6 +172,23 @@ in
     };
   };
 
+  # Vikunja attachments default to 20MB; leave a little headroom over nginx's 1m.
+  # MCP is Streamable HTTP on this same tailnet vhost.
+  services.nginx.virtualHosts.${vikunjaUiHost}.locations = {
+    "/".extraConfig = "client_max_body_size 25m;";
+    "= /api/v2/mcp" = vikunjaMcpLocation;
+  };
+
+  # Public MCP only. Auth is Vikunja's API token (Authorization: Bearer).
+  services.nginx.virtualHosts.${vikunjaMcpHost} = {
+    forceSSL = true;
+    enableACME = true;
+    locations."= /api/v2/mcp" = vikunjaMcpLocation;
+    locations."/" = {
+      extraConfig = "return 404;";
+    };
+  };
+
   virtualisation.podman.enable = true;
   virtualisation.oci-containers.backend = "podman";
 
@@ -155,6 +199,9 @@ in
     "d /var/lib/trek 0750 root root -"
     "d /var/lib/trek/data 0750 root root -"
     "d /var/lib/trek/uploads 0750 root root -"
+    # Root-only: holds VIKUNJA_SERVICE_SECRET, read by systemd as an
+    # EnvironmentFile before the DynamicUser service starts.
+    "d /var/lib/vikunja-secrets 0700 root root -"
   ];
 
   virtualisation.oci-containers.containers.trek = {
@@ -180,9 +227,54 @@ in
   # MUST exist in secrets/secrets.yaml before this config is deployed.
   sops.secrets.healthchecks-url = { };
 
+  # SQLite is the module default. Bind loopback only.
+  services.vikunja = {
+    enable = true;
+    frontendScheme = "https";
+    frontendHostname = vikunjaUiHost;
+    address = "127.0.0.1";
+    port = 3456;
+    environmentFiles = [ "/var/lib/vikunja-secrets/service-secret.env" ];
+    settings = {
+      service = {
+        timezone = "Europe/Lisbon";
+        enableregistration = false;
+      };
+      cors.origins = [
+        "https://${vikunjaUiHost}"
+        "https://${vikunjaMcpHost}"
+      ];
+    };
+  };
+
+  # JWT/service secret: generated once on the host, never committed.
+  # Losing it invalidates sessions and API tokens. Backed up with the db.
+  systemd.services.vikunja-service-secret = {
+    description = "Generate Vikunja service secret if missing";
+    before = [ "vikunja.service" ];
+    requiredBy = [ "vikunja.service" ];
+    after = [ "systemd-tmpfiles-setup.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = pkgs.writeShellScript "vikunja-service-secret" ''
+        secret_file=/var/lib/vikunja-secrets/service-secret.env
+        if [ ! -s "$secret_file" ]; then
+          umask 077
+          printf 'VIKUNJA_SERVICE_SECRET=%s\n' \
+            "$(${lib.getExe pkgs.openssl} rand -hex 32)" > "$secret_file"
+        fi
+      '';
+    };
+  };
+
   services.backup = {
     enable = true;
-    paths = [ "/var/lib/trek" ];
+    paths = [
+      "/var/lib/trek"
+      "/var/lib/vikunja"
+      "/var/lib/vikunja-secrets"
+    ];
     healthchecksUrlFile = config.sops.secrets.healthchecks-url.path;
   };
 

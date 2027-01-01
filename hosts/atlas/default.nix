@@ -102,9 +102,11 @@ in
             "Trek" = {
               href = "https://trek.gabrielopesantos.com";
               description = "Trip planner";
-              icon = "mdi-airplane";
+              icon = "https://trek.gabrielopesantos.com/icons/icon-512x512.png";
               siteMonitor = "http://127.0.0.1:3000";
             };
+          }
+          {
             "Vikunja" = {
               href = "https://${vikunjaUiHost}";
               description = "Tasks";

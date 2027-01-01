@@ -34,6 +34,16 @@
 
   networking.hostName = "casper";
 
+  # Prebuilt AI tools (github:numtide/llm-agents.nix) for the home-manager repo,
+  # which otherwise compiles some of them from source. Only on this host: its key
+  # can sign any store path.
+  nix.settings = {
+    extra-substituters = [ "https://cache.numtide.com" ];
+    extra-trusted-public-keys = [
+      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+    ];
+  };
+
   # Bootloader. nixos-generate-config does NOT manage this, so it lives here.
   boot.loader.systemd-boot.enable = true;
   boot.loader.systemd-boot.configurationLimit = 5;

@@ -102,7 +102,7 @@ in
             "Trek" = {
               href = "https://trek.gabrielopesantos.com";
               description = "Trip planner";
-              icon = "https://trek.gabrielopesantos.com/icons/icon-512x512.png";
+              icon = "mdi-airplane";
               siteMonitor = "http://127.0.0.1:3000";
             };
           }

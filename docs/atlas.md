@@ -120,8 +120,7 @@ External, outside the repo:
    the tailnet IP (grey cloud).
 2. After first deploy, verify SSH still works over the tailnet from a new
    terminal before closing the deploying session.
-3. If `vikunjaMcpPublic` is true (the default in `hosts/atlas/default.nix`):
-   A record `vikunja.gabrielopesantos.com` -> the public IP, DNS-only
+3. A record `vikunja.gabrielopesantos.com` -> the public IP, DNS-only
    (grey cloud). That vhost serves only `/api/v2/mcp`.
 
 ## Vikunja
@@ -130,11 +129,9 @@ UI and API: `https://vikunja.atlas.gabrielopesantos.com` (tailnet only).
 SQLite under `/var/lib/vikunja`. Bound to `127.0.0.1:3456`.
 
 MCP uses Vikunja's built-in Streamable HTTP endpoint (Vikunja 2.7+),
-not a separate process. `vikunjaMcpPublic` in `hosts/atlas/default.nix`
-selects exposure:
-
-- `true` (default): `https://vikunja.gabrielopesantos.com/api/v2/mcp`
-- `false`: `https://vikunja.atlas.gabrielopesantos.com/api/v2/mcp`
+not a separate process. Public URL:
+`https://vikunja.gabrielopesantos.com/api/v2/mcp`.
+The public vhost proxies only that path; `/` returns 404.
 
 Clients send `Authorization: Bearer <token>` with a token created in
 Settings -> MCP. Unauthenticated requests are rejected by Vikunja.

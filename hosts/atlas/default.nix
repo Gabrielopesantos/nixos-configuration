@@ -12,12 +12,9 @@ let
     SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
   };
 
-  # Vikunja UI/API stay on the tailnet. Flip this to expose MCP:
-  #   true  -> public HTTPS at vikunja.gabrielopesantos.com (Vikunja bearer token)
-  #   false -> tailnet-only at vikunja.atlas.gabrielopesantos.com
-  vikunjaMcpPublic = true;
+  # UI/API: tailnet only. MCP: public HTTPS, Vikunja bearer token required.
   vikunjaUiHost = "vikunja.atlas.gabrielopesantos.com";
-  vikunjaMcpHost = if vikunjaMcpPublic then "vikunja.gabrielopesantos.com" else vikunjaUiHost;
+  vikunjaMcpHost = "vikunja.gabrielopesantos.com";
   # Vikunja 2.7+ serves Streamable HTTP MCP here; nginx disables buffering.
   vikunjaMcpLocation = {
     proxyPass = "http://127.0.0.1:3456";
@@ -183,9 +180,7 @@ in
   # Public MCP only: UI and the rest of the API stay off this vhost.
   # Auth is Vikunja's own API token (Authorization: Bearer), same idea as
   # Trek's /mcp being authenticated by Trek rather than nginx.
-  # Literal public hostname so this never collides with the tailnet vhost
-  # when vikunjaMcpPublic is false.
-  services.nginx.virtualHosts."vikunja.gabrielopesantos.com" = lib.mkIf vikunjaMcpPublic {
+  services.nginx.virtualHosts.${vikunjaMcpHost} = {
     forceSSL = true;
     enableACME = true;
     locations."= /api/v2/mcp" = vikunjaMcpLocation;
@@ -250,8 +245,8 @@ in
       };
       cors.origins = [
         "https://${vikunjaUiHost}"
-      ]
-      ++ lib.optional vikunjaMcpPublic "https://${vikunjaMcpHost}";
+        "https://${vikunjaMcpHost}"
+      ];
     };
   };
 

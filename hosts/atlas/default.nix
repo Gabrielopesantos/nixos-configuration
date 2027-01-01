@@ -236,9 +236,7 @@ in
     settings = {
       service = {
         timezone = "Europe/Lisbon";
-        # Leave registration on until the first account exists, then set
-        # this to false and rebuild. The UI is tailnet-only either way.
-        enableregistration = true;
+        enableregistration = false;
       };
       cors.origins = [
         "https://${vikunjaUiHost}"

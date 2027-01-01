@@ -135,8 +135,9 @@ The public vhost proxies only that path; `/` returns 404.
 Clients send `Authorization: Bearer <token>` with a token created in
 Settings -> MCP. Unauthenticated requests are rejected by Vikunja.
 
-After the first account is created, set
-`services.vikunja.settings.service.enableregistration = false` and rebuild.
+Registration is disabled. Create the first account before applying that
+setting, or turn `enableregistration` back on for one rebuild, create the
+account, then disable it again.
 
 ## Reverse proxy security note
 

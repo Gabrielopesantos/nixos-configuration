@@ -128,8 +128,7 @@ External, outside the repo:
 UI and API: `https://vikunja.atlas.gabrielopesantos.com` (tailnet only).
 SQLite under `/var/lib/vikunja`. Bound to `127.0.0.1:3456`.
 
-MCP uses Vikunja's built-in Streamable HTTP endpoint (Vikunja 2.7+),
-not a separate process. Public URL:
+MCP is Vikunja's built-in Streamable HTTP endpoint at
 `https://vikunja.gabrielopesantos.com/api/v2/mcp`.
 The public vhost proxies only that path; `/` returns 404.
 

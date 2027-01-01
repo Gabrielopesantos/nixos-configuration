@@ -15,7 +15,7 @@ let
   # UI/API: tailnet only. MCP: public HTTPS, Vikunja bearer token required.
   vikunjaUiHost = "vikunja.atlas.gabrielopesantos.com";
   vikunjaMcpHost = "vikunja.gabrielopesantos.com";
-  # Vikunja 2.7+ serves Streamable HTTP MCP here; nginx disables buffering.
+  # Streamable HTTP MCP: SSE responses, so buffering stays off.
   vikunjaMcpLocation = {
     proxyPass = "http://127.0.0.1:3456";
     extraConfig = ''
@@ -177,9 +177,7 @@ in
     "= /api/v2/mcp" = vikunjaMcpLocation;
   };
 
-  # Public MCP only: UI and the rest of the API stay off this vhost.
-  # Auth is Vikunja's own API token (Authorization: Bearer), same idea as
-  # Trek's /mcp being authenticated by Trek rather than nginx.
+  # Public MCP only. Auth is Vikunja's API token (Authorization: Bearer).
   services.nginx.virtualHosts.${vikunjaMcpHost} = {
     forceSSL = true;
     enableACME = true;
@@ -227,8 +225,7 @@ in
   # MUST exist in secrets/secrets.yaml before this config is deployed.
   sops.secrets.healthchecks-url = { };
 
-  # Native module (nixpkgs ships Vikunja 2.9.1, which includes the built-in
-  # MCP server). SQLite is the module default. Bind loopback only.
+  # SQLite is the module default. Bind loopback only.
   services.vikunja = {
     enable = true;
     frontendScheme = "https";

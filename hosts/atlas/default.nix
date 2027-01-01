@@ -2,6 +2,7 @@
 {
   config,
   inputs,
+  lib,
   pkgs,
   ...
 }:
@@ -9,6 +10,21 @@ let
   # zola refuses to start without a CA bundle, even though the build is offline.
   website = inputs.website.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
     SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+  };
+
+  # Vikunja UI/API stay on the tailnet. Flip this to expose MCP:
+  #   true  -> public HTTPS at vikunja.gabrielopesantos.com (Vikunja bearer token)
+  #   false -> tailnet-only at vikunja.atlas.gabrielopesantos.com
+  vikunjaMcpPublic = true;
+  vikunjaUiHost = "vikunja.atlas.gabrielopesantos.com";
+  vikunjaMcpHost = if vikunjaMcpPublic then "vikunja.gabrielopesantos.com" else vikunjaUiHost;
+  # Vikunja 2.7+ serves Streamable HTTP MCP here; nginx disables buffering.
+  vikunjaMcpLocation = {
+    proxyPass = "http://127.0.0.1:3456";
+    extraConfig = ''
+      proxy_buffering off;
+      proxy_read_timeout 1h;
+    '';
   };
 in
 {
@@ -92,6 +108,12 @@ in
               icon = "mdi-airplane";
               siteMonitor = "http://127.0.0.1:3000";
             };
+            "Vikunja" = {
+              href = "https://${vikunjaUiHost}";
+              description = "Tasks";
+              icon = "mdi-checkbox-marked-outline";
+              siteMonitor = "http://127.0.0.1:3456";
+            };
           }
         ];
       }
@@ -127,6 +149,12 @@ in
       websockets = true;
       public = true;
     };
+    # Tailnet-only UI/API: https://vikunja.atlas.gabrielopesantos.com
+    apps.vikunja = {
+      subdomain = "vikunja";
+      port = 3456;
+      websockets = true;
+    };
   };
 
   # TREK's README calls for a higher upload limit (backup/import uploads);
@@ -145,6 +173,27 @@ in
     };
   };
 
+  # Vikunja attachments default to 20MB; leave a little headroom over nginx's 1m.
+  # MCP is Streamable HTTP on this same tailnet vhost.
+  services.nginx.virtualHosts.${vikunjaUiHost}.locations = {
+    "/".extraConfig = "client_max_body_size 25m;";
+    "= /api/v2/mcp" = vikunjaMcpLocation;
+  };
+
+  # Public MCP only: UI and the rest of the API stay off this vhost.
+  # Auth is Vikunja's own API token (Authorization: Bearer), same idea as
+  # Trek's /mcp being authenticated by Trek rather than nginx.
+  # Literal public hostname so this never collides with the tailnet vhost
+  # when vikunjaMcpPublic is false.
+  services.nginx.virtualHosts."vikunja.gabrielopesantos.com" = lib.mkIf vikunjaMcpPublic {
+    forceSSL = true;
+    enableACME = true;
+    locations."= /api/v2/mcp" = vikunjaMcpLocation;
+    locations."/" = {
+      extraConfig = "return 404;";
+    };
+  };
+
   virtualisation.podman.enable = true;
   virtualisation.oci-containers.backend = "podman";
 
@@ -155,6 +204,9 @@ in
     "d /var/lib/trek 0750 root root -"
     "d /var/lib/trek/data 0750 root root -"
     "d /var/lib/trek/uploads 0750 root root -"
+    # Root-only: holds VIKUNJA_SERVICE_SECRET, read by systemd as an
+    # EnvironmentFile before the DynamicUser service starts.
+    "d /var/lib/vikunja-secrets 0700 root root -"
   ];
 
   virtualisation.oci-containers.containers.trek = {
@@ -180,9 +232,57 @@ in
   # MUST exist in secrets/secrets.yaml before this config is deployed.
   sops.secrets.healthchecks-url = { };
 
+  # Native module (nixpkgs ships Vikunja 2.9.1, which includes the built-in
+  # MCP server). SQLite is the module default. Bind loopback only.
+  services.vikunja = {
+    enable = true;
+    frontendScheme = "https";
+    frontendHostname = vikunjaUiHost;
+    address = "127.0.0.1";
+    port = 3456;
+    environmentFiles = [ "/var/lib/vikunja-secrets/service-secret.env" ];
+    settings = {
+      service = {
+        timezone = "Europe/Lisbon";
+        # Leave registration on until the first account exists, then set
+        # this to false and rebuild. The UI is tailnet-only either way.
+        enableregistration = true;
+      };
+      cors.origins = [
+        "https://${vikunjaUiHost}"
+      ]
+      ++ lib.optional vikunjaMcpPublic "https://${vikunjaMcpHost}";
+    };
+  };
+
+  # JWT/service secret: generated once on the host, never committed.
+  # Losing it invalidates sessions and API tokens. Backed up with the db.
+  systemd.services.vikunja-service-secret = {
+    description = "Generate Vikunja service secret if missing";
+    before = [ "vikunja.service" ];
+    requiredBy = [ "vikunja.service" ];
+    after = [ "systemd-tmpfiles-setup.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = pkgs.writeShellScript "vikunja-service-secret" ''
+        secret_file=/var/lib/vikunja-secrets/service-secret.env
+        if [ ! -s "$secret_file" ]; then
+          umask 077
+          printf 'VIKUNJA_SERVICE_SECRET=%s\n' \
+            "$(${lib.getExe pkgs.openssl} rand -hex 32)" > "$secret_file"
+        fi
+      '';
+    };
+  };
+
   services.backup = {
     enable = true;
-    paths = [ "/var/lib/trek" ];
+    paths = [
+      "/var/lib/trek"
+      "/var/lib/vikunja"
+      "/var/lib/vikunja-secrets"
+    ];
     healthchecksUrlFile = config.sops.secrets.healthchecks-url.path;
   };
 
